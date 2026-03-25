@@ -1,6 +1,7 @@
 import pytest
 
 from src.graph.orchestrator import build_graph
+from src.graph.state import TravelBrief
 
 
 def test_build_graph():
@@ -10,8 +11,8 @@ def test_build_graph():
 
 
 @pytest.mark.asyncio
-async def test_graph_smoke():
-    """烟雾测试：空壳流程可以跑通"""
+async def test_graph_smoke_with_brief():
+    """烟雾测试：有 TravelBrief 时 fan-out 可以跑通"""
     graph = build_graph()
     result = await graph.ainvoke({
         "user_message": "帮我规划杭州3天游",
@@ -32,3 +33,6 @@ async def test_graph_smoke():
         "next_action": "continue",
     })
     assert result["current_phase"] == "output"
+    assert result["travel_brief"] is not None
+    # Worker 至少产生了 progress_messages
+    assert len(result["progress_messages"]) > 0
