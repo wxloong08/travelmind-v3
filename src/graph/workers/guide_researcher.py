@@ -36,7 +36,6 @@ _DIGEST_PROMPT = """你是旅行攻略分析专家。请从以下网页内容中
 async def guide_researcher_node(state: dict) -> dict:
     """攻略研究员 Worker"""
     query = state.get("query", "")
-    destination = state.get("destination", "")
     logger.info("Worker: guide_researcher", query=query[:50])
 
     try:

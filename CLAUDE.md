@@ -32,9 +32,13 @@
 
 ### src/graph/ — LangGraph 编排
 - `state.py` — Pydantic 数据模型（TravelBrief/POIInfo/GuideDigest/Location/RestaurantInfo/RouteInfo/DayWeather/WeatherForecast/ResearchPack/Activity/HotelRecommendation/BudgetEstimate/DayPlan/Itinerary/WorkerError）+ LangGraph PlanState TypedDict（含 operator.add reducer 用于 fan-out 合并）
-- `orchestrator.py` — build_graph() 构建 6 阶段主图：understand → research → plan → hotel → review → output，review 有条件路由（通过→output，不通过→plan，最多 2 轮）
-- `phases/understand.py` — Phase 1 意图理解（空壳）
-- `phases/research.py` — Phase 2 并行研究（空壳，Stage 2 实现 fan-out）
+- `orchestrator.py` — build_graph() 构建主图：understand → Send() fan-out(4 Workers 并行) → plan → hotel → review → output，review 有条件路由（通过→output，不通过→plan，最多 2 轮）
+- `phases/understand.py` — Phase 1 意图理解：LLM 解析用户消息→TravelBrief，失败时 regex fallback（支持 24 个常见城市 + 天数/晚数提取）
+- `phases/research.py` — Phase 2 Send() fan-out 调度器：根据 TravelBrief 生成 Worker Send 列表（guide_researcher*N + poi_explorer + food_scout + weather_checker）
+- `workers/guide_researcher.py` — 攻略研究员：Jina 搜索攻略 → LLM 提取结构化 GuideDigest（标题/行程建议/必做/避坑/美食/交通）
+- `workers/poi_explorer.py` — 景点探索员：高德 POI 搜索，按兴趣标签映射高德类型码，去重，输出 list[POIInfo]
+- `workers/food_scout.py` — 美食侦探：高德餐饮 POI 搜索（特色美食/本地菜/小吃），去重，输出 list[RestaurantInfo]
+- `workers/weather_checker.py` — 天气预报员：高德天气 API → WeatherForecast + 天气提示（带伞/保暖/户外）
 - `phases/plan.py` — Phase 3 行程规划（空壳）
 - `phases/hotel.py` — Phase 4 酒店选址（空壳）
 - `phases/review.py` — Phase 5 评审（空壳，直接 pass）
@@ -46,6 +50,11 @@
 
 ### src/main.py — FastAPI 入口
 - app 实例 + CORS + lifespan + GET `/health`
+
+## 安全注意事项
+- **不使用 litellm**：LLM 层自行封装（qwen.py 直调 DashScope SDK，deepseek.py 直调 OpenAI SDK），避免 litellm 供应链攻击风险（ref: Karpathy 2025-03-25 推文）
+- 项目有 76 个依赖包，定期用 `pip audit` 检查已知漏洞
+- scrapling 较小众，需关注其依赖链安全
 
 ## 开发命令
 - `uv run pytest` — 运行测试
